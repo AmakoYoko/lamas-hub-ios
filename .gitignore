@@ -1,0 +1,5 @@
+build/
+*.xcodeproj
+Payload/
+*.ipa
+Sources/Assets.xcassets/AppIcon.appiconset/icon.png

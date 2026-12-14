@@ -1,0 +1,8 @@
+# Lamas Hub (iOS)
+
+Super-appli native qui regroupe les applis Lamas : une connexion SSO globale, un module natif par sous-appli, des widgets, des raccourcis Siri et des contrôles.
+
+- `Sources/Hub` : coquille (accueil, auth globale, raccourcis). `Modules/<Appli>` : une sous-appli. `Shared` : catalogue `SubApp`, client HTTP, thème, intents (communs à l'appli et au widget). `Widget` : extension unique (lanceur, widgets des modules, contrôle).
+- Ajouter une sous-appli : entrée dans `SubApp.all` et `SubAppEnum` (Shared/Hub.swift), écran racine dans `SubApp.root` (Sources/Hub/HubApp.swift), module dans `Modules/`, contenu derrière `SessionGate`.
+- Liens : `lamas://<id>` ouvre une sous-appli.
+- Build : GitHub Actions (XcodeGen, sans signature, SideStore re-signe) ; publie `source.json` sur la release `latest`, reprise par `lamas-ios/apps.txt`.
