@@ -43,7 +43,7 @@ struct LauncherView: View {
                         Text("Lamas").font(.caption.weight(.semibold)).foregroundStyle(Color(hex: 0xa1a1aa))
                     }
                     HStack(spacing: 10) {
-                        ForEach(SubApp.all.prefix(4)) { a in Link(destination: a.url) { tile(a, big: false) } }
+                        ForEach(SubApp.visible.prefix(4)) { a in Link(destination: a.url) { tile(a, big: false) } }
                         Spacer(minLength: 0)
                     }
                     Spacer(minLength: 0)

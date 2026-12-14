@@ -11,13 +11,28 @@ struct SubApp: Identifiable, Hashable {
     let subtitle: String
     let icon: String          // icône Lucide (catalogue Icons)
     let tint: UInt32
+    let tint2: UInt32
     let defaultServer: String
     var cookieName = "session"
+    var loginPath = "/auth/login"
 
     static let clios = SubApp(id: "clios", name: "CliOS", subtitle: "Clio Edison", icon: "car",
-                              tint: 0xffb84d, defaultServer: "https://clios.myplix.eu")
-    static let all: [SubApp] = [clios]
-    static func find(_ id: String?) -> SubApp? { all.first { $0.id == id } }
+                              tint: 0xffb84d, tint2: 0xff8a5c, defaultServer: "https://clios.myplix.eu", loginPath: "/auth/sso/login")
+    static let palabre = SubApp(id: "palabre", name: "Palabre", subtitle: "Claude", icon: "message-circle",
+                                tint: 0xa78bfa, tint2: 0x6d5dfc, defaultServer: "https://palabre.lamas.one", cookieName: "palabre_sess")
+    static let logis = SubApp(id: "logis", name: "Logis", subtitle: "Maison", icon: "house",
+                              tint: 0x34d399, tint2: 0x0ea5a4, defaultServer: "https://logis.lamas.one", cookieName: "logis_sess")
+    static let catalog: [SubApp] = [palabre, logis, clios]
+    /// Ordre et visibilité choisis dans les réglages du hub.
+    static var all: [SubApp] {
+        let order = Shared.defaults.stringArray(forKey: "hub.order") ?? []
+        return catalog.sorted { (order.firstIndex(of: $0.id) ?? 99, $0.id) < (order.firstIndex(of: $1.id) ?? 99, $1.id) }
+    }
+    static var visible: [SubApp] {
+        let hidden = Set(Shared.defaults.stringArray(forKey: "hub.hidden") ?? [])
+        return all.filter { !hidden.contains($0.id) }
+    }
+    static func find(_ id: String?) -> SubApp? { catalog.first { $0.id == id } }
 
     var server: String {
         get { Shared.defaults.string(forKey: "\(id).server") ?? defaultServer }
@@ -45,9 +60,11 @@ enum Hub {
 }
 
 enum SubAppEnum: String, AppEnum {
-    case clios
+    case palabre, logis, clios
     static var typeDisplayRepresentation: TypeDisplayRepresentation = "Appli Lamas"
     static var caseDisplayRepresentations: [SubAppEnum: DisplayRepresentation] = [
+        .palabre: DisplayRepresentation(title: "Palabre", subtitle: "Claude"),
+        .logis: DisplayRepresentation(title: "Logis", subtitle: "Maison"),
         .clios: DisplayRepresentation(title: "CliOS", subtitle: "Clio Edison"),
     ]
     var app: SubApp { SubApp.find(rawValue)! }

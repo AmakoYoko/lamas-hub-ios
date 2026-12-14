@@ -10,19 +10,19 @@ import WebKit
 struct HubLogin: View {
     @EnvironmentObject var hub: HubState
     @State private var showWeb = false
-    private let anchor = SubApp.all[0]
+    private let anchor = SubApp.logis
 
     var body: some View {
         ZStack {
-            T.bg.ignoresSafeArea()
+            S.bg.ignoresSafeArea()
             VStack(spacing: 22) {
                 Spacer()
                 ZStack {
-                    RoundedRectangle(cornerRadius: 26).fill(T.surface).frame(width: 96, height: 96)
+                    RoundedRectangle(cornerRadius: 26).fill(S.card).frame(width: 96, height: 96)
                     Lc("layout-grid", size: 46).foregroundStyle(T.accent)
                 }
-                Text("Lamas Hub").font(.system(size: 34, weight: .bold)).foregroundStyle(T.text)
-                Text("Toutes tes applis Lamas").foregroundStyle(T.text2)
+                Text("Lamas Hub").font(.system(size: 34, weight: .bold)).foregroundStyle(S.text)
+                Text("Toutes tes applis Lamas").foregroundStyle(S.text2)
                 Spacer()
                 Button { haptic(); showWeb = true } label: {
                     Label { Text("Se connecter avec Lamas") } icon: { Lc("log-in", size: 18) }
@@ -57,21 +57,21 @@ struct SessionGate<C: View>: View {
             content()
         } else {
             ZStack {
-                T.bg.ignoresSafeArea()
+                S.bg.ignoresSafeArea()
                 SSOWeb(app: app, done: onCookie, needsUser: { needsUser = true })
                     .id(attempt)
                     .opacity(needsUser ? 1 : 0)
                 if !needsUser {
                     VStack(spacing: 14) {
                         Lc(app.icon, size: 40).foregroundStyle(Color(hex: app.tint))
-                        ProgressView().tint(T.text2)
-                        Text("Connexion à \(app.name)…").font(.footnote).foregroundStyle(T.text2)
+                        ProgressView().tint(S.text2)
+                        Text("Connexion à \(app.name)…").font(.footnote).foregroundStyle(S.text2)
                     }
                 }
             }
             .overlay(alignment: .topLeading) {
                 Button { HubState.shared.close() } label: { Lc("x", size: 18).padding(12).background(.ultraThinMaterial, in: Circle()) }
-                    .padding(.leading, 14).foregroundStyle(T.text)
+                    .padding(.leading, 14).foregroundStyle(S.text)
             }
             .onAppear { needsUser = false; attempt += 1 }
         }
@@ -90,7 +90,7 @@ struct SSOWeb: UIViewRepresentable {
         cfg.websiteDataStore = .default()
         let w = WKWebView(frame: .zero, configuration: cfg)
         w.navigationDelegate = context.coordinator
-        w.load(URLRequest(url: URL(string: app.server + "/auth/sso/login")!))
+        w.load(URLRequest(url: URL(string: app.server + app.loginPath)!))
         return w
     }
     func updateUIView(_ v: WKWebView, context: Context) {}

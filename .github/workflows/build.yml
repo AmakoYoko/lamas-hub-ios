@@ -36,7 +36,7 @@ jobs:
             --arg msg "$(git log -1 --format=%s)" '{
               name: "Lamas", identifier: "one.lamas.source", iconURL: "\($base)/icon.png",
               apps: [{ name: "Lamas Hub", bundleIdentifier: "one.lamas.hub", developerName: "Lamas",
-                localizedDescription: "Super-appli Lamas : toutes les applis Lamas en natif, widgets, raccourcis Siri. Inclut CliOS (Clio Edison).", iconURL: "\($base)/icon.png", tintColor: "ffb84d",
+                localizedDescription: "Super-appli Lamas : toutes les applis Lamas en natif, widgets, raccourcis Siri. Inclut Palabre, Logis et CliOS.", iconURL: "\($base)/icon.png", tintColor: "ffb84d",
                 versions: [{ version: $v, buildVersion: $b, date: $date, size: $size,
                   downloadURL: "\($base)/LamasHub.ipa", localizedDescription: $msg, minOSVersion: "18.0" }],
                 appPermissions: { entitlements: ["com.apple.security.application-groups"],

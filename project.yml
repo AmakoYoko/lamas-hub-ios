@@ -29,6 +29,7 @@ targets:
         CFBundleDisplayName: Lamas Hub
         ITSAppUsesNonExemptEncryption: false
         NSLocationWhenInUseUsageDescription: CliOS affiche ta position sur la carte pour retrouver la voiture.
+        NSPhotoLibraryAddUsageDescription: Lamas Hub enregistre les icônes des applis pour créer des raccourcis.
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CFBundleURLTypes:
