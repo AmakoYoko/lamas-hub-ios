@@ -138,6 +138,7 @@ final class LogisStore: ObservableObject {
 
 // MARK: - Logique des tuiles (reprend tap() de public/js/tiles.js)
 
+@MainActor
 enum LogisUI {
     static let toggles: Set<String> = ["light", "switch", "fan", "humidifier", "siren", "valve", "water_heater"]
     static func isOn(_ e: LEntity, _ s: LState?) -> Bool {
