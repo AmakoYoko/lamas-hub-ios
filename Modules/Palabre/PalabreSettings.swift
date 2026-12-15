@@ -246,3 +246,57 @@ struct ConvSettings: View {
         }
     }
 }
+
+// MARK: - Usage Claude (relevé de claude_api via /api/state)
+
+struct UsageCard: View {
+    @EnvironmentObject var store: PalabreStore
+    var compact = false
+    @State private var limits: [J] = []
+    @State private var at: Date?
+    static let labels = ["session": "Session (5 h)", "weekly_all": "Semaine", "weekly_opus": "Semaine Opus", "weekly_sonnet": "Semaine Sonnet"]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: compact ? 8 : 12) {
+            if !compact {
+                HStack {
+                    Lc("gauge", size: 16).foregroundStyle(PT.accent)
+                    Text("Usage Claude").font(.headline)
+                    Spacer()
+                    if let at { Text("relevé \(Fmt.ago(at))").font(.caption2).foregroundStyle(S.text3) }
+                }
+            }
+            if limits.isEmpty { Text("Usage indisponible").font(.caption).foregroundStyle(S.text2) }
+            ForEach(limits.indices, id: \.self) { i in
+                let l = limits[i]
+                let p = l["percent"].dbl ?? 0
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text(Self.labels[l["kind"].str ?? ""] ?? l["label"].str ?? "").font(.caption.weight(.medium))
+                        if let r = l["resets_at"].str.flatMap(Self.iso) {
+                            Text("· \(r.formatted(.dateTime.weekday(.abbreviated).hour().minute()))").font(.caption).foregroundStyle(S.text2)
+                        }
+                        Spacer()
+                        Text("\(Int(p)) %").font(.caption.bold()).monospacedDigit()
+                    }
+                    ProgressView(value: min(p / 100, 1)).tint(p >= 100 ? S.err : p >= 75 ? S.warn : PT.accent)
+                }
+            }
+        }
+        .task {
+            while !Task.isCancelled {
+                if let s = try? await store.api.get("/api/state") {
+                    limits = s["usage"]["data"]["limits"].arr.filter { Self.labels[$0["kind"].str ?? ""] != nil }
+                    at = s["usage"]["cached_at"].str.flatMap(Self.iso)
+                }
+                try? await Task.sleep(nanoseconds: 30_000_000_000)
+            }
+        }
+    }
+
+    static func iso(_ s: String) -> Date? {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f.date(from: s) ?? ISO8601DateFormatter().date(from: s)
+    }
+}

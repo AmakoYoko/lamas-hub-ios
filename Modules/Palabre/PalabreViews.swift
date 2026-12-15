@@ -47,6 +47,9 @@ struct ConvList: View {
 
     var list: some View {
         List {
+            if !runningOnly && search.isEmpty {
+                UsageCard(compact: true).listRowBackground(PT.bg).listRowSeparator(.hidden)
+            }
             ForEach(filtered.indices, id: \.self) { i in
                 let c = filtered[i]
                 NavigationLink(value: ConvRoute(id: c["id"].int ?? 0)) { ConvRow(c: c) }
@@ -234,6 +237,7 @@ struct ToolRow: View {
 struct PalabreMore: View {
     var body: some View {
         List {
+            Section { UsageCard() }
             Section {
                 Button { haptic(); HubState.shared.close() } label: {
                     HStack(spacing: 12) {
