@@ -38,9 +38,12 @@ jobs:
               apps: [{ name: "Lamas Hub", bundleIdentifier: "one.lamas.hub", developerName: "Lamas",
                 localizedDescription: "Super-appli Lamas : toutes les applis Lamas en natif, widgets, raccourcis Siri. Inclut Palabre, Logis et CliOS.", iconURL: "\($base)/icon.png", tintColor: "ffb84d",
                 versions: [{ version: $v, buildVersion: $b, date: $date, size: $size,
-                  downloadURL: "\($base)/LamasHub.ipa", localizedDescription: $msg, minOSVersion: "18.0" }],
+                  downloadURL: "https://github.com/${{ github.repository }}/releases/download/b${{ github.run_number }}/LamasHub.ipa", localizedDescription: $msg, minOSVersion: "18.0" }],
                 appPermissions: { entitlements: ["com.apple.security.application-groups"],
                   privacy: { NSLocationWhenInUseUsageDescription: "CliOS affiche ta position sur la carte pour retrouver la voiture." } } }],
               news: [] }' > source.json
+          # IPA dans une release propre au build : une source en retard pointe encore sur un IPA cohérent
+          gh release create b${{ github.run_number }} LamasHub.ipa -t "Lamas Hub build ${{ github.run_number }}" -n "Build ${{ github.sha }}" --latest=false
+          gh release list --limit 50 --json tagName -q '.[].tagName' | grep -E '^b[0-9]+$' | sort -t b -k2 -n -r | tail -n +6 | xargs -r -I{} gh release delete {} -y --cleanup-tag
           gh release delete latest -y --cleanup-tag || true
           gh release create latest LamasHub.ipa source.json icon.png -t "Lamas Hub ${{ github.run_number }}" -n "Build ${{ github.sha }}"
