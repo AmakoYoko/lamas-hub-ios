@@ -34,7 +34,7 @@ jobs:
           jq -n --arg v "1.0.${{ github.run_number }}" --arg b "${{ github.run_number }}" --arg base "$BASE" \
             --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson size "$(stat -f%z LamasHub.ipa)" \
             --arg msg "$(git log -1 --format=%s)" '{
-              name: "Lamas", identifier: "one.lamas.source", iconURL: "\($base)/icon.png",
+              name: "Lamas Hub", identifier: "one.lamas.source.hub", iconURL: "\($base)/icon.png",
               apps: [{ name: "Lamas Hub", bundleIdentifier: "one.lamas.hub", developerName: "Lamas",
                 localizedDescription: "Super-appli Lamas : toutes les applis Lamas en natif, widgets, raccourcis Siri. Inclut Palabre, Logis et CliOS.", iconURL: "\($base)/icon.png", tintColor: "ffb84d",
                 versions: [{ version: $v, buildVersion: $b, date: $date, size: $size,
