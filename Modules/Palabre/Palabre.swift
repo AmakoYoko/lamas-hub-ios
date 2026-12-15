@@ -73,6 +73,7 @@ final class ConvModel: ObservableObject {
     let id: Int
     let store: PalabreStore
     @Published var title = ""
+    @Published var conv = J(nil)
     @Published var meta = ""
     @Published var messages: [PMessage] = []
     @Published var live: [PBlock] = []        // réponse en cours
@@ -86,6 +87,7 @@ final class ConvModel: ObservableObject {
         do {
             let r = try await store.api.get("/api/conversations/\(id)")
             let c = r["conv"]
+            conv = c
             title = c["title"].str ?? ""
             meta = [c["mode"].str == "code" ? "Code" : "Chat", c["host"].str, c["model"].str].compactMap { $0 }.joined(separator: " · ")
             messages = r["messages"].arr.map { m in PMessage(id: m["id"].int ?? 0, role: m["role"].str ?? "user", blocks: m["blocks"].arr.map(PBlock.init)) }

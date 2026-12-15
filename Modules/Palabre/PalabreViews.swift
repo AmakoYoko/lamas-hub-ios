@@ -34,6 +34,7 @@ struct ConvList: View {
     let runningOnly: Bool
     @State private var search = ""
     @State private var path: [ConvRoute] = []
+    @State private var showNew = false
 
     var filtered: [J] {
         let base = runningOnly ? store.convs.filter { $0["running"].bool ?? false } : store.convs
@@ -68,11 +69,13 @@ struct ConvList: View {
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
-                    Button { new("auto") } label: { Label { Text("Automatique") } icon: { Lc("sparkles") } }
-                    Button { new("chat") } label: { Label { Text("Chat") } icon: { Lc("message-circle") } }
-                    Button { new("code") } label: { Label { Text("Code") } icon: { Lc("terminal") } }
-                } label: { Lc("square-pen", size: 20) } primaryAction: { new("auto") }
+                    Button { new("auto") } label: { Label { Text("Rapide (automatique)") } icon: { Lc("sparkles") } }
+                    Button { showNew = true } label: { Label { Text("Choisir machine, projet, modèle…") } icon: { Lc("sliders-horizontal") } }
+                } label: { Lc("square-pen", size: 20) } primaryAction: { showNew = true }
             }
+        }
+        .sheet(isPresented: $showNew) {
+            NewConvSheet { id in Task { await store.loadList(); path.append(ConvRoute(id: id)) } }.environmentObject(store)
         }
         .task {
             await store.loadList()
@@ -109,6 +112,7 @@ struct ConvRow: View {
 struct ConvView: View {
     @StateObject var model: ConvModel
     @State private var text = ""
+    @State private var showSettings = false
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -138,7 +142,10 @@ struct ConvView: View {
         .toolbar { ToolbarItem(placement: .principal) { VStack(spacing: 0) {
             Text(model.title.isEmpty ? "Conversation" : model.title).font(.subheadline.weight(.semibold)).lineLimit(1)
             Text(model.meta).font(.caption2).foregroundStyle(S.text2).lineLimit(1)
-        } } }
+        } }
+            ToolbarItem(placement: .topBarTrailing) { Button { showSettings = true } label: { Lc("sliders-horizontal", size: 19) } }
+        }
+        .sheet(isPresented: $showSettings) { ConvSettings(model: model).environmentObject(model.store) }
         .task { await model.load() }
         .onDisappear { model.close() }
     }
