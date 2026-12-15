@@ -21,9 +21,9 @@ struct SubApp: Identifiable, Hashable {
     static let clios = SubApp(id: "clios", name: "CliOS", subtitle: "Clio Edison", icon: "car",
                               tint: 0xffb84d, tint2: 0xff8a5c, defaultServer: "https://clios.myplix.eu", loginPath: "/auth/sso/login")
     static let palabre = SubApp(id: "palabre", name: "Palabre", subtitle: "Claude", icon: "message-circle",
-                                tint: 0xa78bfa, tint2: 0x6d5dfc, defaultServer: "https://palabre.lamas.one", cookieName: "palabre_sess")
+                                tint: 0xe8906f, tint2: 0xc8623f, defaultServer: "https://palabre.lamas.one", cookieName: "palabre_sess")
     static let logis = SubApp(id: "logis", name: "Logis", subtitle: "Maison", icon: "house",
-                              tint: 0x34d399, tint2: 0x0ea5a4, defaultServer: "https://logis.lamas.one", cookieName: "logis_sess")
+                              tint: 0xf2a65a, tint2: 0xe8833a, defaultServer: "https://logis.lamas.one", cookieName: "logis_sess")
     static let native: [SubApp] = [palabre, logis, clios]
     static var catalog: [SubApp] { native + Remote.apps.filter { r in !native.contains { $0.id == r.id } } }
     /// Ordre et visibilité choisis dans les réglages du hub.

@@ -1,12 +1,40 @@
 import SwiftUI
 
+/// Couleurs de l'interface web de Logis (public/css/logis.css).
+enum LT {
+    static let app = Color(hex: 0xe8833a)
+    static let bg = Color.dyn(0x000000, 0xf4f1ec)
+    static let card = Color.dyn(0x1c1c1e, 0xffffff)
+    static let card2 = Color.dyn(0x2c2c2e, 0xf7f5f1)
+    static let light = Color(hex: 0xffc24b)
+}
+
+extension View {
+    func logisCard(_ p: CGFloat = 14, radius: CGFloat = 20) -> some View {
+        padding(p).frame(maxWidth: .infinity, alignment: .leading)
+            .background(LT.card, in: RoundedRectangle(cornerRadius: radius, style: .continuous))
+            .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
+    }
+    func logisBackground() -> some View { background(LT.bg.ignoresSafeArea()) }
+}
+
 struct LogisModule: View {
     @StateObject var store = LogisStore()
     @Environment(\.scenePhase) var phase
 
     var body: some View {
         SessionGate(app: .logis, ready: store.loggedIn) { store.didLogin($0) } content: {
-            NavigationStack { LogisHome() }
+            TabView {
+                NavigationStack { LogisHome() }
+                    .tabItem { Label { Text("Accueil") } icon: { Image("house") } }
+                NavigationStack { ScenesView() }
+                    .tabItem { Label { Text("Scènes") } icon: { Image("sparkles") } }
+                NavigationStack { AutomationsView() }
+                    .tabItem { Label { Text("Autos") } icon: { Image("workflow") } }
+                NavigationStack { LogisMore() }
+                    .tabItem { Label { Text("Plus") } icon: { Image("ellipsis") } }
+            }
+            .tint(LT.app)
         }
         .environmentObject(store)
         .onAppear { store.start() }
@@ -59,11 +87,11 @@ struct LogisHome: View {
                                 let sc = store.scenes[i]
                                 Button { store.activate(sc) } label: {
                                     HStack(spacing: 8) {
-                                        Lci(name: sc["icon"].str, fallback: "sparkles", size: 16).foregroundStyle(Color.accentColor)
+                                        Lci(name: sc["icon"].str, fallback: "sparkles", size: 16).foregroundStyle(LT.app)
                                         Text(sc["name"].str ?? "").font(.subheadline.weight(.medium)).foregroundStyle(S.text)
                                     }
                                     .padding(.horizontal, 14).padding(.vertical, 10)
-                                    .background(S.card, in: Capsule())
+                                    .background(LT.card, in: Capsule())
                                     .shadow(color: .black.opacity(0.05), radius: 6, y: 2)
                                 }
                                 .buttonStyle(PressStyle())
@@ -82,19 +110,13 @@ struct LogisHome: View {
                         }
                     }
                 }
-                let loose = store.entities(in: nil)
-                if !loose.isEmpty {
-                    section("Sans pièce")
-                    TileGrid(entities: loose)
-                }
                 if !store.loaded { ProgressView().frame(maxWidth: .infinity).padding(40) }
             }
             .padding(16)
         }
         .refreshable { await store.load() }
-        .socleBackground()
+        .logisBackground()
         .navigationTitle("Maison")
-        .toolbar { ToolbarItem(placement: .topBarLeading) { HubBackButton() } }
     }
 
     func section(_ t: String) -> some View {
@@ -108,7 +130,7 @@ struct LogisHome: View {
                 Text(l).font(.caption).foregroundStyle(S.text2)
             }
         }
-        .socleCard(14)
+        .logisCard(14)
     }
 }
 
@@ -120,7 +142,7 @@ struct RoomCard: View {
         let on = store.lightsOn(room: id)
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Lci(name: room["icon"].str, fallback: "door-closed", size: 22).foregroundStyle(on > 0 ? S.warn : Color.accentColor)
+                Lci(name: room["icon"].str, fallback: "door-closed", size: 22).foregroundStyle(on > 0 ? LT.light : LT.app)
                 Spacer()
                 if let t = store.temperature(room: id) { Text("\(Fmt.num(t, 1))°").font(.subheadline.weight(.semibold)).foregroundStyle(S.text2) }
             }
@@ -130,7 +152,7 @@ struct RoomCard: View {
                     .font(.caption).foregroundStyle(S.text2)
             }
         }
-        .socleCard(14)
+        .logisCard(14)
     }
 }
 
@@ -162,7 +184,7 @@ struct RoomView: View {
             }
             .padding(16)
         }
-        .socleBackground()
+        .logisBackground()
         .navigationTitle(room["name"].str ?? "")
     }
 }
@@ -187,25 +209,150 @@ struct Tile: View {
         let s = store.states[e.id]
         let on = LogisUI.isOn(e, s)
         let off = LogisUI.unavailable(s)
+        let light = on && e.domain == "light"
+        let c = light ? LT.light : LT.app
         Button {
             if !LogisUI.tap(e, s, store) { open() }
         } label: {
-            HStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 ZStack {
-                    Circle().fill(on ? Color.accentColor.opacity(0.18) : S.card2).frame(width: 38, height: 38)
-                    Lci(name: e.icon, fallback: LogisUI.icon(e), size: 18).foregroundStyle(on ? Color.accentColor : S.text2)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(e.name).font(.subheadline.weight(.semibold)).foregroundStyle(S.text).lineLimit(2).multilineTextAlignment(.leading)
-                    Text(LogisUI.stateText(e, s)).font(.caption).foregroundStyle(on ? Color.accentColor : S.text2).lineLimit(1).monospacedDigit()
+                    Circle().fill(on ? c : LT.card2).frame(width: 38, height: 38)
+                        .shadow(color: light ? c.opacity(0.55) : .clear, radius: 12, y: 4)
+                    Lci(name: e.icon, fallback: LogisUI.icon(e), size: 18)
+                        .foregroundStyle(on ? (light ? Color(hex: 0x3a2a12) : .white) : S.text2)
                 }
                 Spacer(minLength: 0)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(e.name).font(.system(size: 14, weight: .semibold)).foregroundStyle(S.text).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(LogisUI.stateText(e, s)).font(.system(size: 12.5)).foregroundStyle(S.text2).lineLimit(1).monospacedDigit()
+                }
             }
-            .socleCard(12)
+            .frame(maxWidth: .infinity, minHeight: 108, alignment: .leading)
+            .padding(13)
+            .background {
+                RoundedRectangle(cornerRadius: 20, style: .continuous).fill(LT.card)
+                if light {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous)
+                        .fill(LinearGradient(colors: [c.opacity(0.34), c.opacity(0.12)], startPoint: .topLeading, endPoint: .bottomTrailing))
+                } else if on {
+                    RoundedRectangle(cornerRadius: 20, style: .continuous).fill(c.opacity(0.13))
+                }
+            }
+            .shadow(color: .black.opacity(0.05), radius: 1, y: 1)
             .opacity(off ? 0.5 : 1)
         }
         .buttonStyle(PressStyle())
         .contextMenu { Button { open() } label: { Label { Text("Détails") } icon: { Lc("sliders-horizontal") } } }
+    }
+}
+
+// MARK: - Onglets Scènes, Autos, Plus
+
+struct ScenesView: View {
+    @EnvironmentObject var store: LogisStore
+    var body: some View {
+        ScrollView {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                ForEach(store.scenes.indices, id: \.self) { i in
+                    let sc = store.scenes[i]
+                    Button { store.activate(sc) } label: {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ZStack {
+                                Circle().fill(LT.app.opacity(0.15)).frame(width: 38, height: 38)
+                                Lci(name: sc["icon"].str, fallback: "sparkles", size: 18).foregroundStyle(LT.app)
+                            }
+                            Spacer(minLength: 0)
+                            Text(sc["name"].str ?? "").font(.system(size: 14, weight: .semibold)).foregroundStyle(S.text).lineLimit(2)
+                            Text(store.rooms.first { $0["id"].str == sc["room_id"].str }?["name"].str ?? "Toute la maison")
+                                .font(.system(size: 12.5)).foregroundStyle(S.text2).lineLimit(1)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 108, alignment: .leading)
+                        .logisCard(13)
+                    }
+                    .buttonStyle(PressStyle())
+                }
+            }
+            .padding(16)
+        }
+        .refreshable { await store.load() }
+        .logisBackground()
+        .navigationTitle("Scènes")
+    }
+}
+
+struct AutomationsView: View {
+    @EnvironmentObject var store: LogisStore
+    @State private var autos: [J] = []
+    var body: some View {
+        List {
+            ForEach(autos.indices, id: \.self) { i in
+                let a = autos[i]
+                HStack(spacing: 12) {
+                    ZStack {
+                        Circle().fill((a["enabled"].bool ?? true) ? LT.app.opacity(0.15) : LT.card2).frame(width: 36, height: 36)
+                        Lci(name: a["icon"].str, fallback: "workflow", size: 17).foregroundStyle((a["enabled"].bool ?? true) ? LT.app : S.text3)
+                    }
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(a["name"].str ?? "").font(.subheadline.weight(.semibold))
+                        Text(a["last_run"].dbl.map { "Dernière : " + Fmt.ago(Fmt.epoch($0 / 1000)) } ?? ((a["enabled"].bool ?? true) ? "Active" : "Désactivée"))
+                            .font(.caption).foregroundStyle(S.text2)
+                    }
+                    Spacer()
+                    Button {
+                        haptic(.medium)
+                        Task {
+                            do { try await store.api.post("/api/automations/\(a["id"].str ?? "")/run"); store.flash("\(a["name"].str ?? "") lancée") }
+                            catch { store.handle(error) }
+                        }
+                    } label: { Lc("play", size: 15).frame(width: 34, height: 34).background(LT.card2, in: Circle()) }
+                    .buttonStyle(.plain).foregroundStyle(LT.app)
+                }
+                .listRowBackground(LT.card)
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .logisBackground()
+        .navigationTitle("Automatisations")
+        .refreshable { await load() }
+        .task { await load() }
+    }
+    func load() async {
+        do { autos = try await store.api.get("/api/automations").arr.sorted { ($0["name"].str ?? "") < ($1["name"].str ?? "") } }
+        catch { store.handle(error) }
+    }
+}
+
+struct LogisMore: View {
+    @EnvironmentObject var store: LogisStore
+    var body: some View {
+        List {
+            Section {
+                Button { haptic(); HubState.shared.close() } label: { row("layout-grid", "Lamas Hub", "Revenir aux applis", S.text2) }
+            }
+            Section {
+                let loose = store.entities(in: nil)
+                NavigationLink {
+                    ScrollView { TileGrid(entities: loose).padding(16) }.logisBackground().navigationTitle("Sans pièce")
+                } label: { row("box", "Sans pièce", "\(loose.count) fonctions", LT.app) }
+                row(store.live ? "radio" : "wifi-off", store.live ? "En direct" : "Hors ligne", "Flux des états", store.live ? S.ok : S.text3)
+            }
+            Section {
+                if let n = store.name { row("user", n, SubApp.logis.host, S.text2) }
+            }
+        }
+        .scrollContentBackground(.hidden)
+        .logisBackground()
+        .navigationTitle("Plus")
+    }
+    func row(_ icon: String, _ t: String, _ sub: String, _ c: Color) -> some View {
+        HStack(spacing: 12) {
+            Lc(icon, size: 18).foregroundStyle(c).frame(width: 26)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(t).foregroundStyle(S.text)
+                Text(sub).font(.caption).foregroundStyle(S.text2)
+            }
+        }
+        .listRowBackground(LT.card)
     }
 }
 
@@ -228,7 +375,7 @@ struct EntitySheet: View {
         }
         .padding(.horizontal, 24)
         .frame(maxWidth: .infinity)
-        .socleBackground()
+        .logisBackground()
         .onAppear { level = s?.attrs["brightness"].dbl ?? s?.attrs["position"].dbl ?? 0 }
     }
 
@@ -282,18 +429,18 @@ struct EntitySheet: View {
                 .font(.footnote).foregroundStyle(S.text2)
             Slider(value: $level, in: 0...100, step: 1) { editing in if !editing { done(level) } }
         }
-        .socleCard()
+        .logisCard(16)
     }
     func big(_ t: String, _ icon: String, _ a: @escaping () -> Void) -> some View {
         Button(action: a) {
             VStack(spacing: 6) { Lc(icon, size: 22); if !t.isEmpty { Text(t).font(.footnote.weight(.medium)) } }
                 .frame(maxWidth: .infinity).padding(.vertical, 14)
-                .background(S.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                .background(LT.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         }
         .buttonStyle(PressStyle()).foregroundStyle(S.text)
     }
     func round(_ icon: String, _ a: @escaping () -> Void) -> some View {
-        Button(action: { haptic(); a() }) { Lc(icon, size: 22).frame(width: 56, height: 56).background(S.card, in: Circle()) }
+        Button(action: { haptic(); a() }) { Lc(icon, size: 22).frame(width: 56, height: 56).background(LT.card, in: Circle()) }
             .foregroundStyle(S.text)
     }
 }

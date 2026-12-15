@@ -1,10 +1,26 @@
 import SwiftUI
 
+/// Couleurs de l'interface web de Palabre (public/theme.css, style.css).
+enum PT {
+    static let accent = Color.dyn(0xe8906f, 0xc8623f)
+    static let bg = Color.dyn(0x000000, 0xffffff)
+    static let side = Color.dyn(0x1c1c1e, 0xf2f2f7)
+    static let card2 = Color.dyn(0x2c2c2e, 0xf2f2f7)
+}
+
 struct PalabreModule: View {
     @StateObject var store = PalabreStore()
     var body: some View {
         SessionGate(app: .palabre, ready: store.loggedIn) { store.didLogin($0) } content: {
-            ConvList()
+            TabView {
+                ConvList(runningOnly: false)
+                    .tabItem { Label { Text("Conversations") } icon: { Image("message-circle") } }
+                ConvList(runningOnly: true)
+                    .tabItem { Label { Text("En cours") } icon: { Image("activity") } }
+                NavigationStack { PalabreMore() }
+                    .tabItem { Label { Text("Plus") } icon: { Image("ellipsis") } }
+            }
+            .tint(PT.accent)
         }
         .environmentObject(store)
         .overlay(alignment: .bottom) { ToastView(text: store.toast) }
@@ -15,11 +31,13 @@ struct ConvRoute: Hashable { let id: Int }
 
 struct ConvList: View {
     @EnvironmentObject var store: PalabreStore
+    let runningOnly: Bool
     @State private var search = ""
     @State private var path: [ConvRoute] = []
 
     var filtered: [J] {
-        search.isEmpty ? store.convs : store.convs.filter { ($0["title"].str ?? "").localizedCaseInsensitiveContains(search) }
+        let base = runningOnly ? store.convs.filter { $0["running"].bool ?? false } : store.convs
+        return search.isEmpty ? base : base.filter { ($0["title"].str ?? "").localizedCaseInsensitiveContains(search) }
     }
 
     var body: some View {
@@ -31,21 +49,23 @@ struct ConvList: View {
             ForEach(filtered.indices, id: \.self) { i in
                 let c = filtered[i]
                 NavigationLink(value: ConvRoute(id: c["id"].int ?? 0)) { ConvRow(c: c) }
-                    .listRowBackground(S.card)
+                    .listRowBackground(PT.bg)
                     .swipeActions {
                         Button(role: .destructive) { Task { await store.delete(c["id"].int ?? 0) } } label: { Label { Text("Supprimer") } icon: { Lc("trash-2") } }
                     }
             }
         }
-        .scrollContentBackground(.hidden)
-        .socleBackground()
-        .overlay { if store.convs.isEmpty && store.loading { ProgressView() } }
+        .listStyle(.plain)
+        .background(PT.bg.ignoresSafeArea())
+        .overlay {
+            if store.convs.isEmpty && store.loading { ProgressView() }
+            else if runningOnly && filtered.isEmpty { ContentUnavailableView { Label { Text("Rien en cours") } icon: { Lc("moon", size: 34) } } description: { Text("Les conversations où Claude travaille apparaissent ici.") } }
+        }
         .searchable(text: $search, prompt: "Rechercher")
         .refreshable { await store.loadList() }
-        .navigationTitle("Palabre")
+        .navigationTitle(runningOnly ? "En cours" : "Palabre")
         .navigationDestination(for: ConvRoute.self) { ConvView(model: ConvModel(id: $0.id, store: store)) }
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) { HubBackButton() }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Button { new("auto") } label: { Label { Text("Automatique") } icon: { Lc("sparkles") } }
@@ -54,7 +74,10 @@ struct ConvList: View {
                 } label: { Lc("square-pen", size: 20) } primaryAction: { new("auto") }
             }
         }
-        .task { await store.loadList() }
+        .task {
+            await store.loadList()
+            while runningOnly && !Task.isCancelled { try? await Task.sleep(nanoseconds: 8_000_000_000); await store.loadList() }
+        }
     }
 
     func new(_ mode: String) {
@@ -68,8 +91,8 @@ struct ConvRow: View {
     var body: some View {
         HStack(spacing: 12) {
             ZStack {
-                Circle().fill(Color.accentColor.opacity(0.15)).frame(width: 36, height: 36)
-                Lc(c["mode"].str == "code" ? "terminal" : "message-circle", size: 16).foregroundStyle(Color.accentColor)
+                Circle().fill(PT.accent.opacity(0.15)).frame(width: 36, height: 36)
+                Lc(c["mode"].str == "code" ? "terminal" : "message-circle", size: 16).foregroundStyle(PT.accent)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Text((c["title"].str ?? "").isEmpty ? "Nouvelle conversation" : c["title"].str!).font(.body.weight(.medium)).lineLimit(1)
@@ -105,7 +128,7 @@ struct ConvView: View {
                 .padding(16)
             }
             .scrollDismissesKeyboard(.interactively)
-            .socleBackground()
+            .background(PT.bg.ignoresSafeArea())
             .onChange(of: model.messages.count) { _, _ in withAnimation { proxy.scrollTo("bas") } }
             .onChange(of: model.live.map(\.text.count).reduce(0, +)) { _, _ in proxy.scrollTo("bas") }
         }
@@ -126,7 +149,7 @@ struct ConvView: View {
                 .lineLimit(1...6)
                 .focused($focused)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .background(S.card, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                .background(PT.side, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
             if model.running && text.isEmpty {
                 Button { haptic(); model.stop() } label: {
                     Lc("square", size: 16).foregroundStyle(.white).frame(width: 40, height: 40).background(S.err, in: Circle())
@@ -134,7 +157,7 @@ struct ConvView: View {
             } else {
                 Button { model.send(text); text = "" } label: {
                     Lc("arrow-up", size: 18).foregroundStyle(.white).frame(width: 40, height: 40)
-                        .background(text.isEmpty ? Color.gray.opacity(0.4) : Color.accentColor, in: Circle())
+                        .background(text.isEmpty ? Color.gray.opacity(0.4) : PT.accent, in: Circle())
                 }
                 .disabled(text.trimmingCharacters(in: .whitespaces).isEmpty)
             }
@@ -155,8 +178,9 @@ struct MessageView: View {
             HStack {
                 Spacer(minLength: 48)
                 Text(blocks.map(\.text).joined(separator: "\n").replacingOccurrences(of: #"\[\[palabre:[a-z]+\]\][\s\S]*"#, with: "", options: .regularExpression))
-                    .padding(.horizontal, 14).padding(.vertical, 10)
-                    .background(Color.accentColor.opacity(0.18), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(PT.accent, in: UnevenRoundedRectangle(topLeadingRadius: 18, bottomLeadingRadius: 18, bottomTrailingRadius: 6, topTrailingRadius: 18, style: .continuous))
                     .textSelection(.enabled)
             }
         } else {
@@ -196,6 +220,23 @@ struct ToolRow: View {
             }
         }
         .padding(.horizontal, 12).padding(.vertical, 8)
-        .background(S.card2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(PT.card2, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+}
+
+struct PalabreMore: View {
+    var body: some View {
+        List {
+            Section {
+                Button { haptic(); HubState.shared.close() } label: {
+                    HStack(spacing: 12) {
+                        Lc("layout-grid", size: 18).foregroundStyle(S.text2).frame(width: 26)
+                        VStack(alignment: .leading, spacing: 1) { Text("Lamas Hub").foregroundStyle(S.text); Text("Revenir aux applis").font(.caption).foregroundStyle(S.text2) }
+                    }
+                }
+            }
+            Section("Serveur") { Text(SubApp.palabre.server).foregroundStyle(S.text2) }
+        }
+        .navigationTitle("Plus")
     }
 }
