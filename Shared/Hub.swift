@@ -15,6 +15,8 @@ struct SubApp: Identifiable, Hashable {
     let defaultServer: String
     var cookieName = "session"
     var loginPath = "/auth/login"
+    /// Appli distante : chemin de son écran d'accueil JSON (écrans pilotés par le serveur, Modules/Remote).
+    var screen: String? = nil
 
     static let clios = SubApp(id: "clios", name: "CliOS", subtitle: "Clio Edison", icon: "car",
                               tint: 0xffb84d, tint2: 0xff8a5c, defaultServer: "https://clios.myplix.eu", loginPath: "/auth/sso/login")
@@ -22,7 +24,8 @@ struct SubApp: Identifiable, Hashable {
                                 tint: 0xa78bfa, tint2: 0x6d5dfc, defaultServer: "https://palabre.lamas.one", cookieName: "palabre_sess")
     static let logis = SubApp(id: "logis", name: "Logis", subtitle: "Maison", icon: "house",
                               tint: 0x34d399, tint2: 0x0ea5a4, defaultServer: "https://logis.lamas.one", cookieName: "logis_sess")
-    static let catalog: [SubApp] = [palabre, logis, clios]
+    static let native: [SubApp] = [palabre, logis, clios]
+    static var catalog: [SubApp] { native + Remote.apps.filter { r in !native.contains { $0.id == r.id } } }
     /// Ordre et visibilité choisis dans les réglages du hub.
     static var all: [SubApp] {
         let order = Shared.defaults.stringArray(forKey: "hub.order") ?? []

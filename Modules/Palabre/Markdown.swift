@@ -199,6 +199,8 @@ struct FlowLayout: Layout {
 struct CarteView: View {
     let c: J
     let send: (String) -> Void
+    /// Écrans distants : actions `appel` (API) et `ouvre` (autre écran).
+    var act: ((J) -> Void)? = nil
 
     func tone(_ t: String?) -> Color {
         switch t { case "ok": return S.ok; case "warn": return S.warn; case "err": return S.err; case "info": return S.info; default: return S.text2 }
@@ -288,7 +290,34 @@ struct CarteView: View {
             FlowLayout(spacing: 8) {
                 ForEach(b["items"].arr.indices, id: \.self) { i in
                     let it = b["items"][i]
-                    Button(it["label"].str ?? "") { send(it["envoie"].str ?? it["label"].str ?? "") }.buttonStyle(.bordered)
+                    Button {
+                        haptic()
+                        if let act, it["appel"].exists || it["ouvre"].exists { act(it) } else { send(it["envoie"].str ?? it["label"].str ?? "") }
+                    } label: {
+                        HStack(spacing: 6) { if let ic = it["icone"].str { Lci(name: ic, size: 14) }; Text(it["label"].str ?? "") }
+                    }
+                    .buttonStyle(.bordered).tint(it["ton"].exists ? tone(it["ton"].str) : Color.accentColor)
+                }
+            }
+        case "nav":
+            VStack(spacing: 0) {
+                ForEach(b["items"].arr.indices, id: \.self) { i in
+                    let it = b["items"][i]
+                    Button { haptic(); act?(it) } label: {
+                        HStack(spacing: 12) {
+                            Lci(name: it["icone"].str, fallback: "chevron-right", size: 18).foregroundStyle(it["ton"].exists ? tone(it["ton"].str) : Color.accentColor).frame(width: 24)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(it["titre"].str ?? "").font(.subheadline.weight(.medium)).foregroundStyle(S.text)
+                                if let sub = it["sous"].str { Text(sub).font(.caption).foregroundStyle(S.text2) }
+                            }
+                            Spacer()
+                            if let v = it["valeur"].str { Text(v).font(.subheadline).foregroundStyle(S.text2) }
+                            if it["ouvre"].exists { Lc("chevron-right", size: 14).foregroundStyle(S.text3) }
+                        }
+                        .padding(.vertical, 9).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    if i < b["items"].arr.count - 1 { Divider().padding(.leading, 36) }
                 }
             }
         case "image":

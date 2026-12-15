@@ -18,7 +18,7 @@ struct LamasHubApp: App {
             .environmentObject(hub)
             .preferredColorScheme((Theme(rawValue: theme) ?? .systeme).scheme)
             .onOpenURL { hub.handle($0) }
-            .onChange(of: phase) { _, p in if p == .active { hub.consumePending() } }
+            .onChange(of: phase) { _, p in if p == .active { hub.consumePending(); hub.refreshRemote() } }
             .onReceive(NotificationCenter.default.publisher(for: Hub.openNotification)) { _ in hub.consumePending() }
         }
     }
@@ -31,7 +31,7 @@ extension SubApp {
         case "clios": CliosModule().preferredColorScheme(.dark)
         case "palabre": PalabreModule().tint(Color(hex: tint2))
         case "logis": LogisModule().tint(Color(hex: tint2))
-        default: Text(name)
+        default: RemoteModule(app: self)
         }
     }
 }
@@ -47,6 +47,17 @@ final class HubState: ObservableObject {
         current = app
     }
     func close() { current = nil }
+
+    /// hub.json : applis distantes ajoutées ou modifiées sans nouvelle version.
+    @Published var catalogVersion = 0
+    func refreshRemote() {
+        Task {
+            if await Remote.refresh() {
+                catalogVersion += 1
+                WidgetCenter.shared.reloadAllTimelines()
+            }
+        }
+    }
 
     /// lamas://clios[/…] ; clios://… (ancienne appli) redirigé vers le module.
     func handle(_ url: URL) {

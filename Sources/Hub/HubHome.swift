@@ -38,9 +38,10 @@ struct HubHome: View {
                     }
                 }
                 .padding(16)
-                .id(refresh)
+                .id("\(refresh)-\(hub.catalogVersion)")
             }
             .socleBackground()
+            .refreshable { hub.refreshRemote() }
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button { haptic(); showSettings = true } label: { Lc("settings", size: 20) }.tint(S.text)
