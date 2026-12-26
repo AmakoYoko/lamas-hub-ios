@@ -7,6 +7,8 @@ struct HubWidgets: WidgetBundle {
     var body: some Widget {
         LauncherWidget()
         CliosWidget()
+        LamasWidget()
+        LamasLiveActivity()
         OpenAppControl()
     }
 }

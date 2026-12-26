@@ -105,6 +105,7 @@ struct RemoteScreen: View {
                 let r = try await api.call(a["chemin"].str ?? path, method: a["methode"].str ?? "POST",
                                            body: a["corps"].v ?? [String: Any]())
                 haptic(.medium)
+                if r["activite"].exists { await LamasActivities.apply(r["activite"], app: app) }
                 flash(r["message"].str ?? it["ok"].str ?? "Fait")
                 if let p = r["ouvre"].str { push(p) } else { await load() }
             } catch APIError.unauthorized { expired() }

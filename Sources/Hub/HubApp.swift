@@ -18,8 +18,15 @@ struct LamasHubApp: App {
             .environmentObject(hub)
             .preferredColorScheme((Theme(rawValue: theme) ?? .systeme).scheme)
             .onOpenURL { hub.handle($0) }
-            .onChange(of: phase) { _, p in if p == .active { hub.consumePending(); hub.refreshRemote() } }
+            .onChange(of: phase) { _, p in if p == .active { hub.consumePending(); hub.refreshRemote(); Task { await LamasActivities.sync() } }
+                if p == .background { BackgroundSync.schedule() } }
             .onReceive(NotificationCenter.default.publisher(for: Hub.openNotification)) { _ in hub.consumePending() }
+        }
+        // Rafraîchissement en arrière-plan (au bon vouloir d'iOS) : activités et widgets.
+        .backgroundTask(.appRefresh(BackgroundSync.id)) {
+            BackgroundSync.schedule()
+            await LamasActivities.sync()
+            WidgetCenter.shared.reloadAllTimelines()
         }
     }
 }

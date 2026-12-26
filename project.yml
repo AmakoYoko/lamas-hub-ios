@@ -31,6 +31,9 @@ targets:
         NSLocationWhenInUseUsageDescription: CliOS affiche ta position sur la carte pour retrouver la voiture.
         NSPhotoLibraryAddUsageDescription: Lamas Hub enregistre les icônes des applis pour créer des raccourcis.
         UILaunchScreen: {}
+        NSSupportsLiveActivities: true
+        UIBackgroundModes: [fetch]
+        BGTaskSchedulerPermittedIdentifiers: [one.lamas.hub.refresh]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CFBundleURLTypes:
           - CFBundleURLSchemes: [lamas, clios]
@@ -41,6 +44,7 @@ targets:
       - Widget
       - Shared
       - path: Sources/Assets.xcassets
+      - path: Sources/Lucide.xcassets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: one.lamas.hub.widget
