@@ -205,7 +205,7 @@ struct LamasLiveActivity: Widget {
                 .activitySystemActionForegroundColor(Color(hex: 0xf4f4f5))
                 .widgetURL(URL(string: "lamas://\(ctx.attributes.app)"))
         } dynamicIsland: { ctx in
-            let s = ctx.state, tint = tint(ctx)
+            let s = ctx.state, tint = activityTint(ctx)
             return DynamicIsland {
                 DynamicIslandExpandedRegion(.leading) {
                     HStack(spacing: 6) { Lc(s.icone ?? "activity-square", size: 18).foregroundStyle(tint); Text(s.titre).font(.caption.weight(.semibold)).lineLimit(1) }
@@ -230,7 +230,7 @@ struct LamasLiveActivity: Widget {
     }
 }
 
-private func tint(_ ctx: ActivityViewContext<LamasActivityAttributes>) -> Color {
+private func activityTint(_ ctx: ActivityViewContext<LamasActivityAttributes>) -> Color {
     Ton.color(ctx.state.ton ?? ctx.attributes.couleur, SubApp.find(ctx.attributes.app))
 }
 
@@ -252,7 +252,7 @@ private func tint(_ ctx: ActivityViewContext<LamasActivityAttributes>) -> Color 
 struct LamasActivityView: View {
     let ctx: ActivityViewContext<LamasActivityAttributes>
     var body: some View {
-        let s = ctx.state, t = tint(ctx)
+        let s = ctx.state, t = activityTint(ctx)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
                 ZStack {
