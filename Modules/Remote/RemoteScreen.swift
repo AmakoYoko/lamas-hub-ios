@@ -8,18 +8,21 @@ import SwiftUI
 struct RemoteModule: View {
     let app: SubApp
     @State private var ready: Bool
-    @State private var path: [String] = []
     @State private var toast: String?
 
     init(app: SubApp) { self.app = app; _ready = State(initialValue: Hub.cookie(app.id) != nil) }
 
     var body: some View {
         SessionGate(app: app, ready: ready) { Hub.setCookie(app.id, $0); ready = true } content: {
-            NavigationStack(path: $path) {
-                RemoteScreen(app: app, path: app.screen ?? "/api/hub/ecran", root: true, push: { path.append($0) }, flash: flash, expired: expired)
-                    .navigationDestination(for: String.self) { p in
-                        RemoteScreen(app: app, path: p, root: false, push: { path.append($0) }, flash: flash, expired: expired)
+            if app.tabs.isEmpty {
+                RemoteStack(app: app, start: app.screen ?? "/api/hub/ecran", flash: flash, expired: expired)
+            } else {
+                TabView {
+                    ForEach(app.tabs, id: \.ecran) { t in
+                        RemoteStack(app: app, start: t.ecran, flash: flash, expired: expired)
+                            .tabItem { Label { Text(t.titre) } icon: { Image(t.icone).renderingMode(.template) } }
                     }
+                }
             }
         }
         .overlay(alignment: .bottom) { ToastView(text: toast) }
@@ -30,6 +33,23 @@ struct RemoteModule: View {
         Task { try? await Task.sleep(nanoseconds: 2_600_000_000); if toast == m { toast = nil } }
     }
     func expired() { Hub.setCookie(app.id, nil); ready = false }
+}
+
+/// Pile de navigation d'un onglet (ou de l'appli sans onglets).
+struct RemoteStack: View {
+    let app: SubApp
+    let start: String
+    let flash: (String) -> Void
+    let expired: () -> Void
+    @State private var path: [String] = []
+    var body: some View {
+        NavigationStack(path: $path) {
+            RemoteScreen(app: app, path: start, root: true, push: { path.append($0) }, flash: flash, expired: expired)
+                .navigationDestination(for: String.self) { p in
+                    RemoteScreen(app: app, path: p, root: false, push: { path.append($0) }, flash: flash, expired: expired)
+                }
+        }
+    }
 }
 
 struct RemoteScreen: View {
@@ -47,11 +67,19 @@ struct RemoteScreen: View {
     var api: API { API(app: app) }
 
     var body: some View {
+        if screen["fil"].exists {
+            ChatScreen(app: app, path: path, push: push, flash: flash, expired: expired, initial: screen)
+        } else { cards }
+    }
+
+    var cards: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
+            LazyVStack(alignment: .leading, spacing: 14) {
                 if let s = screen["sous_titre"].str { Text(s).font(.subheadline).foregroundStyle(S.text2).padding(.horizontal, 4) }
                 ForEach(screen["cartes"].arr.indices, id: \.self) { i in
-                    CarteView(c: screen["cartes"][i], send: { _ in }, act: act)
+                    let c = screen["cartes"][i]
+                    if NativeBrick.types.contains(c["type"].str ?? "") { NativeBrickView(app: app, b: c, act: act) }
+                    else { CarteView(c: c, send: { _ in }, act: act) }
                 }
                 if let error {
                     VStack(spacing: 10) {
@@ -64,11 +92,12 @@ struct RemoteScreen: View {
                     ProgressView().frame(maxWidth: .infinity).padding(40)
                 }
             }
-            .padding(16)
+            .padding(screen["marges"].dbl.map { CGFloat($0) } ?? 16)
         }
         .refreshable { await load() }
         .socleBackground()
         .navigationTitle(screen["titre"].str ?? (root ? app.name : ""))
+        .navigationBarTitleDisplayMode(screen["grand_titre"].bool == false ? .inline : .automatic)
         .toolbar { if root { ToolbarItem(placement: .topBarLeading) { HubBackButton() } } }
         .task(id: path) {
             await load()

@@ -17,6 +17,8 @@ struct SubApp: Identifiable, Hashable {
     var loginPath = "/auth/login"
     /// Appli distante : chemin de son écran d'accueil JSON (écrans pilotés par le serveur, Modules/Remote).
     var screen: String? = nil
+    /// Onglets d'une appli distante (hub.json « onglets ») : chacun ouvre son écran racine.
+    var tabs: [RemoteTab] = []
 
     static let clios = SubApp(id: "clios", name: "CliOS", subtitle: "Clio Edison", icon: "car",
                               tint: 0xffb84d, tint2: 0xff8a5c, defaultServer: "https://clios.myplix.eu", loginPath: "/auth/sso/login")
@@ -44,6 +46,8 @@ struct SubApp: Identifiable, Hashable {
     var host: String { URL(string: server)?.host ?? "" }
     var url: URL { URL(string: "lamas://\(id)")! }
 }
+
+struct RemoteTab: Hashable { let titre: String; let icone: String; let ecran: String }
 
 enum Hub {
     static let ssoHost = "sso.lamas.one"
