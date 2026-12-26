@@ -1,4 +1,5 @@
 import SwiftUI
+import PhotosUI
 
 // Briques natives des écrans distants : une appli décrite dans hub.json obtient une interface iOS
 // fluide sans nouvelle version du hub. Dans « cartes », un élément dont le `type` est l'un de ceux-ci
@@ -13,7 +14,9 @@ import SwiftUI
 //
 // Écran « fil » (discussion) : au lieu de « cartes », l'écran porte
 //   "fil": { "messages": [{ "id", "moi": bool, "texte", "image", "heure", "jour" }],
-//            "envoi": { "chemin", "corps": {…}, "champ": "text" },   // POST, le texte est ajouté sous `champ`
+//            "envoi": { "chemin", "corps": {…}, "champ": "text",     // POST, le texte est ajouté sous `champ`
+//                       "image": { "chemin", "galerie", "nom_galerie" } }, // facultatif : POST corps + data (JPEG base64) ou media_id ;
+//                                                                         //   galerie GET → { "images": [{ "id", "url" }] }
 //            "live": "/chemin",                                       // empreinte texte, sondée toutes les 3 s
 //            "avatar": "url", "ouvre": "/écran du profil" }
 // Les images relatives (/media/…) passent par le cookie de l'appli.
@@ -271,8 +274,13 @@ struct ChatScreen: View {
     @State private var zoom: ZoomItem?
     @State private var error: String?
     @FocusState private var focused: Bool
+    @State private var pick: PhotosPickerItem?
+    @State private var showPicker = false
+    @State private var showGallery = false
+    @State private var sending = false
     var api: API { API(app: app) }
     var fil: J { screen["fil"] }
+    var img: J { fil["envoi"]["image"] }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -310,6 +318,13 @@ struct ChatScreen: View {
             }
         }
         .fullScreenCover(item: $zoom) { z in ZoomViewer(app: app, images: z.images, index: z.index) }
+        .photosPicker(isPresented: $showPicker, selection: $pick, matching: .images)
+        .onChange(of: pick) { if let p = pick { pick = nil; Task { await sendPicked(p) } } }
+        .sheet(isPresented: $showGallery) {
+            RemoteGallery(app: app, path: img["galerie"].str ?? "", title: img["nom_galerie"].str ?? "Galerie") { id in
+                showGallery = false; sendImage(["media_id": id])
+            }
+        }
         .task(id: path) {
             if initial.exists { apply(initial) } else { await load() }
             while !Task.isCancelled {
@@ -345,6 +360,18 @@ struct ChatScreen: View {
 
     var composer: some View {
         HStack(alignment: .bottom, spacing: 8) {
+            if img.exists {
+                Menu {
+                    Button { showPicker = true } label: { Label { Text("Photothèque") } icon: { Lc("image") } }
+                    if img["galerie"].exists {
+                        Button { showGallery = true } label: { Label { Text(img["nom_galerie"].str ?? "Galerie") } icon: { Lc("images") } }
+                    }
+                } label: {
+                    Group { if sending { ProgressView() } else { Lc("plus", size: 18).foregroundStyle(S.text) } }
+                        .frame(width: 36, height: 36).background(S.card, in: Circle())
+                }
+                .disabled(sending)
+            }
             TextField("Message", text: $draft, axis: .vertical)
                 .lineLimit(1...5).focused($focused)
                 .padding(.horizontal, 14).padding(.vertical, 9)
@@ -358,6 +385,29 @@ struct ChatScreen: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 6)
         .background(.bar)
+    }
+
+    func sendPicked(_ p: PhotosPickerItem) async {
+        guard let d = try? await p.loadTransferable(type: Data.self), let ui = UIImage(data: d) else { flash("Image illisible"); return }
+        let k = min(1, 2048 / max(ui.size.width, ui.size.height))
+        let size = CGSize(width: (ui.size.width * k).rounded(), height: (ui.size.height * k).rounded())
+        let fmt = UIGraphicsImageRendererFormat(); fmt.scale = 1
+        let jpg = UIGraphicsImageRenderer(size: size, format: fmt).jpegData(withCompressionQuality: 0.88) { _ in ui.draw(in: CGRect(origin: .zero, size: size)) }
+        sendImage(["data": jpg.base64EncodedString()])
+    }
+
+    func sendImage(_ extra: [String: Any]) {
+        var body = (fil["envoi"]["corps"].v as? [String: Any]) ?? [:]
+        extra.forEach { body[$0.key] = $0.value }
+        sending = true; haptic(.light)
+        Task {
+            defer { sending = false }
+            do {
+                let r = try await api.call(img["chemin"].str ?? path, method: "POST", body: body, timeout: 90)
+                if r["fil"].exists { apply(r) } else { await load() }
+            } catch APIError.unauthorized { expired() }
+            catch { flash("Envoi de l'image impossible : \(error.localizedDescription)") }
+        }
     }
 
     func apply(_ j: J) {
@@ -402,6 +452,37 @@ struct ChatScreen: View {
                 messages.removeAll { $0.envoi && $0.texte == t }
                 draft = t
             }
+        }
+    }
+}
+
+/// Feuille de choix dans une galerie distante ({ "images": [{ "id", "url" }] }).
+struct RemoteGallery: View {
+    let app: SubApp
+    let path: String
+    let title: String
+    let choose: (String) -> Void
+    @State private var items: [J] = []
+    @State private var loaded = false
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                if loaded && items.isEmpty { Text("Aucune photo").foregroundStyle(S.text2).padding(40) }
+                else if !loaded { ProgressView().padding(40) }
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 3), count: 3), spacing: 3) {
+                    ForEach(Array(items.enumerated()), id: \.offset) { _, it in
+                        Button { if let id = it["id"].str { haptic(); choose(id) } } label: {
+                            Color.clear.aspectRatio(1, contentMode: .fit)
+                                .overlay(RImage(app: app, src: it["url"].str))
+                                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                        }.buttonStyle(.plain)
+                    }
+                }.padding(3)
+            }
+            .navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Fermer") { dismiss() } } }
+            .task { items = (try? await API(app: app).get(path))?["images"].arr ?? []; loaded = true }
         }
     }
 }
