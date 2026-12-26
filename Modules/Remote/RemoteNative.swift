@@ -147,7 +147,7 @@ struct NativeBrickView: View {
                             }
                             .clipped().contentShape(Rectangle())
                     }
-                    .buttonStyle(PressStyle())
+                    .buttonStyle(RPressStyle())
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -177,7 +177,7 @@ struct NativeBrickView: View {
                         }
                         .padding(.horizontal, 14).padding(.vertical, 9).contentShape(Rectangle())
                     }
-                    .buttonStyle(PressStyle())
+                    .buttonStyle(RPressStyle())
                     if i < b["items"].arr.count - 1 { Divider().padding(.leading, 78) }
                 }
             }
@@ -210,7 +210,7 @@ struct NativeBrickView: View {
                     Button { open(it) } label: {
                         Text(it["texte"].str ?? "").font(.subheadline).padding(.horizontal, 12).padding(.vertical, 6)
                             .background(S.card2, in: Capsule()).foregroundStyle(S.text)
-                    }.buttonStyle(PressStyle())
+                    }.buttonStyle(RPressStyle())
                 }
             }
         case "infos":
@@ -233,7 +233,7 @@ struct NativeBrickView: View {
     }
 }
 
-struct PressStyle: ButtonStyle {
+struct RPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.opacity(configuration.isPressed ? 0.6 : 1).animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
